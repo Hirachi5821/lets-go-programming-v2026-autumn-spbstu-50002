@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -37,9 +38,25 @@ type currenciesXML struct {
 }
 
 type currencyXML struct {
-	NumCode  string `xml:"NumCode"`
-	CharCode string `xml:"CharCode"`
-	Value    string `xml:"Value"`
+	NumCode  string         `xml:"NumCode"`
+	CharCode string         `xml:"CharCode"`
+	Value    *currencyValue `xml:"Value"`
+}
+
+type currencyValue float64
+
+func (v *currencyValue) UnmarshalText(text []byte) error {
+	valueText := strings.ReplaceAll(strings.TrimSpace(string(text)), ",", ".")
+	value, err := strconv.ParseFloat(valueText, 64)
+	if err != nil {
+		return fmt.Errorf("invalid Value %q: %w", text, err)
+	}
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return fmt.Errorf("invalid Value %q: expected a finite number", text)
+	}
+
+	*v = currencyValue(value)
+	return nil
 }
 
 type Currency struct {
@@ -62,6 +79,8 @@ func Run(configPath string) error {
 	if err != nil {
 		return fmt.Errorf("load currencies: %w", err)
 	}
+
+	sortCurrencies(currencies)
 
 	if err := writeCurrencies(cfg.OutputFile, currencies); err != nil {
 		return fmt.Errorf("save currencies: %w", err)
@@ -118,15 +137,17 @@ func readCurrencies(path string) ([]Currency, error) {
 		result = append(result, currency)
 	}
 
-	sort.Slice(result, func(i, j int) bool {
-		if result[i].Value == result[j].Value {
-			return result[i].CharCode < result[j].CharCode
+	return result, nil
+}
+
+func sortCurrencies(currencies []Currency) {
+	sort.Slice(currencies, func(i, j int) bool {
+		if currencies[i].Value == currencies[j].Value {
+			return currencies[i].CharCode < currencies[j].CharCode
 		}
 
-		return result[i].Value > result[j].Value
+		return currencies[i].Value > currencies[j].Value
 	})
-
-	return result, nil
 }
 
 func parseCurrency(item currencyXML) (Currency, error) {
@@ -141,14 +162,11 @@ func parseCurrency(item currencyXML) (Currency, error) {
 		numCode = parsed
 	}
 
-	valueText := strings.ReplaceAll(strings.TrimSpace(item.Value), ",", ".")
-
-	value, err := strconv.ParseFloat(valueText, 64)
-	if err != nil {
-		return Currency{}, fmt.Errorf("invalid Value %q: %w", item.Value, err)
+	if item.Value == nil {
+		return Currency{}, errors.New("missing Value")
 	}
 
-	return Currency{NumCode: numCode, CharCode: strings.TrimSpace(item.CharCode), Value: value}, nil
+	return Currency{NumCode: numCode, CharCode: strings.TrimSpace(item.CharCode), Value: float64(*item.Value)}, nil
 }
 
 func writeCurrencies(path string, currencies []Currency) error {
