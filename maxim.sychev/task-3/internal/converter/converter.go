@@ -25,6 +25,8 @@ const (
 var (
 	errConfigRequired = errors.New("--config is required")
 	errConfigFields   = errors.New("input-file and output-file are required")
+	errNonFiniteValue = errors.New("expected a finite number")
+	errMissingValue   = errors.New("missing Value")
 )
 
 type config struct {
@@ -47,15 +49,18 @@ type currencyValue float64
 
 func (v *currencyValue) UnmarshalText(text []byte) error {
 	valueText := strings.ReplaceAll(strings.TrimSpace(string(text)), ",", ".")
+
 	value, err := strconv.ParseFloat(valueText, 64)
 	if err != nil {
 		return fmt.Errorf("invalid Value %q: %w", text, err)
 	}
+
 	if math.IsNaN(value) || math.IsInf(value, 0) {
-		return fmt.Errorf("invalid Value %q: expected a finite number", text)
+		return fmt.Errorf("invalid Value %q: %w", text, errNonFiniteValue)
 	}
 
 	*v = currencyValue(value)
+
 	return nil
 }
 
@@ -163,7 +168,7 @@ func parseCurrency(item currencyXML) (Currency, error) {
 	}
 
 	if item.Value == nil {
-		return Currency{}, errors.New("missing Value")
+		return Currency{}, errMissingValue
 	}
 
 	return Currency{NumCode: numCode, CharCode: strings.TrimSpace(item.CharCode), Value: float64(*item.Value)}, nil
