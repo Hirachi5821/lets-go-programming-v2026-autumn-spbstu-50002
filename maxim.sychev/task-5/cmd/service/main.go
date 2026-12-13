@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
-	"github.com/Hirachi5821/task-5/pkg/conveyer"
-	"github.com/Hirachi5821/task-5/pkg/handlers"
+	"github.com/u_name/task-5/pkg/conveyer"
+	"github.com/u_name/task-5/pkg/handlers"
 )
 
 func main() {
@@ -18,24 +19,38 @@ func main() {
 func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	c := conveyer.New(1)
-	c.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+
+	pipeline := conveyer.New(1)
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+
 	done := make(chan error, 1)
-	go func() { done <- c.Run(ctx) }()
-	if err := c.Send("input", "hello"); err != nil {
+
+	go func() { done <- pipeline.Run(ctx) }()
+
+	if err := pipeline.Send("input", "hello"); err != nil {
 		cancel()
 		<-done
-		return err
+
+		return fmt.Errorf("send input: %w", err)
 	}
-	result, err := c.Recv("output")
+
+	result, err := pipeline.Recv("output")
+
 	cancel()
+
 	runErr := <-done
+
 	if err != nil {
-		return err
+		return fmt.Errorf("receive output: %w", err)
 	}
+
 	if runErr != nil {
-		return runErr
+		return fmt.Errorf("run conveyer: %w", runErr)
 	}
-	fmt.Println(result)
+
+	if _, err := fmt.Fprintln(os.Stdout, result); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+
 	return nil
 }

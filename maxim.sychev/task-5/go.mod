@@ -1,3 +1,8 @@
-module github.com/Hirachi5821/task-5
+module github.com/u_name/task-5
 
 go 1.22
+
+require (
+	github.com/stretchr/testify v1.9.0
+	golang.org/x/sync v0.10.0
+)

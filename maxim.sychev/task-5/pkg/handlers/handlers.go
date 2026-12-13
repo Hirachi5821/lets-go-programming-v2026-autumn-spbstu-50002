@@ -20,12 +20,15 @@ func PrefixDecoratorFunc(ctx context.Context, input, output chan string) error {
 			if !ok {
 				return nil
 			}
+
 			if strings.Contains(data, "no decorator") {
 				return errCannotDecorate
 			}
+
 			if !strings.HasPrefix(data, prefix) {
 				data = prefix + data
 			}
+
 			if !send(ctx, output, data) {
 				return nil
 			}
@@ -39,6 +42,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 	}
 
 	index := 0
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -47,9 +51,11 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 			if !ok {
 				return nil
 			}
+
 			if !send(ctx, outputs[index], data) {
 				return nil
 			}
+
 			index = (index + 1) % len(outputs)
 		}
 	}
@@ -60,6 +66,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 
 	for _, input := range inputs {
 		workers.Add(1)
+
 		go func(in chan string) {
 			defer workers.Done()
 			forward(ctx, in, output)
@@ -80,9 +87,11 @@ func forward(ctx context.Context, input, output chan string) {
 			if !ok {
 				return
 			}
+
 			if strings.Contains(data, "no multiplexer") {
 				continue
 			}
+
 			if !send(ctx, output, data) {
 				return
 			}
