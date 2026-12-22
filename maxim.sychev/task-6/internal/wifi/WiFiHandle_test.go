@@ -8,23 +8,29 @@ import (
 
 var _ myWifi.WiFiHandle = (*WiFiHandle)(nil)
 
-type WiFiHandle struct{ mock.Mock }
+type WiFiHandle struct {
+	mock.Mock
+}
 
 func (m *WiFiHandle) Interfaces() ([]*wifi.Interface, error) {
 	args := m.Called()
-	var interfaces []*wifi.Interface
-	if args.Get(0) != nil {
-		interfaces = args.Get(0).([]*wifi.Interface)
-	}
+
+	interfaces, _ := args.Get(0).([]*wifi.Interface)
+
 	return interfaces, args.Error(1)
 }
 
 func NewWiFiHandle(t interface {
 	mock.TestingT
-	Cleanup(func())
-}) *WiFiHandle {
+	Cleanup(f func())
+},
+) *WiFiHandle {
 	m := &WiFiHandle{}
 	m.Mock.Test(t)
-	t.Cleanup(func() { m.AssertExpectations(t) })
+
+	t.Cleanup(func() {
+		m.AssertExpectations(t)
+	})
+
 	return m
 }
