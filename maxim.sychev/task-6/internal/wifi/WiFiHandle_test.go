@@ -1,6 +1,8 @@
 package wifi_test
 
 import (
+	"fmt"
+
 	myWifi "github.com/Hirachi5821/task-6/internal/wifi"
 	"github.com/mdlayher/wifi"
 	"github.com/stretchr/testify/mock"
@@ -17,7 +19,11 @@ func (m *WiFiHandle) Interfaces() ([]*wifi.Interface, error) {
 
 	interfaces, _ := args.Get(0).([]*wifi.Interface)
 
-	return interfaces, args.Error(1)
+	if err := args.Error(1); err != nil {
+		return interfaces, fmt.Errorf("mock interfaces: %w", err)
+	}
+
+	return interfaces, nil
 }
 
 func NewWiFiHandle(t interface {
